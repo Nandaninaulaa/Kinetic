@@ -18,6 +18,7 @@ import ContributionEvent from '../models/ContributionEvent.js';
 import ContributionSyncState from '../models/ContributionSyncState.js';
 import { fetchAllSearchResults, fetchPRDetails, fetchPRReviewsBatch } from './githubSearch.js';
 import { normalizeReviews } from './reviewAttribution.js';
+import { classifyContribution } from './contributionType.js';
 
 // Re-fetch details for PRs merged this recently, so review comments added
 // shortly after merge are still counted.
@@ -93,6 +94,7 @@ export function detailsFromPR(pr, now = new Date(), reviewData = null) {
             merged: pr.merged === true,
             labels: (pr.labels || []).map(l => l.name)
         },
+        ...classifyContribution(pr),
         detailsFetchedAt: now
     };
 
@@ -121,6 +123,7 @@ export function reviewsFromPR(reviewData, now = new Date()) {
         reviewers: normalized.reviewers,
         substantiveReviewers: normalized.substantiveReviewers,
         reviewSummary: normalized.reviewSummary,
+        contributionTypes: [...new Set([...(reviewData.contributionTypes || []), ...(normalized.reviews.length ? ['review'] : [])])],
         reviewsFetchedAt: now
     };
 }
