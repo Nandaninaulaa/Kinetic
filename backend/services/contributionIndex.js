@@ -229,6 +229,11 @@ export function missingCreatedAt(event) {
     return Boolean(event.detailsFetchedAt) && event.createdAt === undefined;
 }
 
+/** Existing indexed events need one details refresh to backfill classification. */
+export function missingContributionType(event) {
+    return Boolean(event.detailsFetchedAt) && !event.contributionType;
+}
+
 /**
  * True when an event in a registered repo has no details yet, has details
  * without merge attribution or createdAt (fetched once more to backfill
@@ -237,7 +242,7 @@ export function missingCreatedAt(event) {
  */
 export function needsDetails(event, registeredKeys, now = new Date()) {
     if (!registeredKeys.has(event.repoKey)) return false;
-    if (!event.detailsFetchedAt || missingAttribution(event) || missingCreatedAt(event)) return true;
+    if (!event.detailsFetchedAt || missingAttribution(event) || missingCreatedAt(event) || missingContributionType(event)) return true;
     const recentlyMerged = Boolean(event.mergedAt) && new Date(event.mergedAt).getTime() >= now.getTime() - DETAIL_REFRESH_DAYS * DAY_MS;
     const detailsOld = new Date(event.detailsFetchedAt).getTime() <= now.getTime() - DETAIL_REFRESH_MIN_AGE_HOURS * HOUR_MS;
     return recentlyMerged && detailsOld;
@@ -423,7 +428,7 @@ export async function syncIndex({
     if (meta.errors.length === 0) {
         const indexed = await Event
             .find({ ...detailFilter, repoKey: { $in: [...registeredKeys] } })
-            .select('repoKey prNumber apiUrl mergedAt detailsFetchedAt mergedBy createdAt reviewsFetchedAt reviews')
+            .select('repoKey prNumber apiUrl mergedAt detailsFetchedAt mergedBy createdAt contributionType contributionTypes reviewsFetchedAt reviews')
             .lean();
 
         // Independent selection for details and reviews so historical PRs whose
@@ -481,7 +486,8 @@ export async function syncIndex({
                     const reviewsObj = reviewsFromPR({
                         reviews: rData.reviews,
                         comments: rData.comments,
-                        existingReviews: target.reviews || []
+                        existingReviews: target.reviews || [],
+                        contributionTypes: target.contributionTypes || [target.contributionType].filter(Boolean)
                     }, now);
 
                     if (reviewsObj) {
