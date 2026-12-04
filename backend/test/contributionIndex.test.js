@@ -64,6 +64,7 @@ const rawPR = {
 
 /** In-memory stand-ins for the Mongoose models used by syncIndex. */
 function fakeModels({ cursors = [], events = [], bulkWriteError = null } = {}) {
+    events = events.map(event => ({ contributionType: 'code', contributionTypes: ['code'], ...event }));
     const calls = { eventWrites: [], cursorUpdates: [] };
     const Event = {
         async bulkWrite(ops) {
