@@ -46,9 +46,8 @@ const corsOrigins = configuredOrigins.length
     ? configuredOrigins
     : [process.env.FRONTEND_URL || 'http://localhost:3000'];
 
-// CORS runs first so rejected HTTPS requests still receive the correct browser
-// headers. Health probes are the only HTTP exceptions in production.
-app.use(cors({ origin: corsOrigins, credentials: true }));
+// Enforce HTTPS before CORS so even preflight requests cannot bypass the
+// transport requirement. Health probes are the only HTTP exceptions.
 if (isProduction) {
     const healthPaths = new Set(['/health', '/health/ready']);
     app.use((req, res, next) => {
@@ -56,6 +55,7 @@ if (isProduction) {
         return res.status(403).json({ error: 'HTTPS is required in production.' });
     });
 }
+app.use(cors({ origin: corsOrigins, credentials: true }));
 
 const persistentSessions = isProduction || process.env.SESSION_STORE === 'mongo';
 const sessionOptions = {
