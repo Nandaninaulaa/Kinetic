@@ -98,3 +98,24 @@ test('scheduler starts an immediate run and installs a recurring timer', async (
     await stop();
     assert.equal(cleared, 'timer');
 });
+
+test('stopping the scheduler waits for an in-flight repository reconciliation', async () => {
+    let release;
+    let completed = false;
+    const pending = new Promise(resolve => { release = resolve; });
+    const stop = startRepositorySyncScheduler({
+        sync: async () => { await pending; completed = true; return { repositoryCount: 1 }; },
+        setIntervalFn: () => ({ unref() {} }),
+        clearIntervalFn() {},
+        logger: { info() {}, error() {} },
+    });
+
+    let stopped = false;
+    const stopping = stop().then(() => { stopped = true; });
+    await Promise.resolve();
+    assert.equal(stopped, false);
+    release();
+    await stopping;
+    assert.equal(completed, true);
+    assert.equal(stopped, true);
+});
