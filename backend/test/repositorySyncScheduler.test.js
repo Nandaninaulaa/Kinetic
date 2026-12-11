@@ -95,6 +95,6 @@ test('scheduler starts an immediate run and installs a recurring timer', async (
     release();
     await Promise.resolve();
     await Promise.resolve();
-    stop();
+    await stop();
     assert.equal(cleared, 'timer');
 });
