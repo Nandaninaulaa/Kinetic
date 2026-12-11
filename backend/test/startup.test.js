@@ -80,4 +80,39 @@ describe('server startup', () => {
         assert.equal(status, 0);
         for (const value of Object.values(secrets)) assert.equal(output.includes(value), false);
     });
+    it('refuses production startup without explicit CORS origins and Mongo sessions', () => {
+        const { status, output } = run('config/loadEnv.js', {
+            NODE_ENV: 'production',
+            MONGODB_URI: 'mongodb://127.0.0.1:27017/kinetic_test',
+            GITHUB_CLIENT_ID: 'Iv1.0123456789abcdef',
+            GITHUB_CLIENT_SECRET: '0123456789abcdef0123456789abcdef01234567',
+            SESSION_SECRET: randomSecret(),
+            JWT_SECRET: randomSecret(),
+            DID_SEED_SECRET: randomSecret(),
+            GITHUB_WEBHOOK_SECRET: randomSecret(),
+        });
+        assert.equal(status, 1);
+        assert.match(output, /CORS_ORIGINS is required/);
+        assert.match(output, /SESSION_STORE must be set to 'mongo'/);
+        assert.doesNotMatch(output, /Server running|MongoDB Connected/);
+    });
+
+    it('accepts a complete production environment without opening a database connection', () => {
+        const { status, output } = run('config/loadEnv.js', {
+            NODE_ENV: 'production',
+            MONGODB_URI: 'mongodb://127.0.0.1:27017/kinetic_test',
+            GITHUB_CLIENT_ID: 'Iv1.0123456789abcdef',
+            GITHUB_CLIENT_SECRET: '0123456789abcdef0123456789abcdef01234567',
+            SESSION_SECRET: randomSecret(),
+            JWT_SECRET: randomSecret(),
+            DID_SEED_SECRET: randomSecret(),
+            GITHUB_WEBHOOK_SECRET: randomSecret(),
+            CORS_ORIGINS: 'https://app.kinetic.example',
+            SESSION_STORE: 'mongo',
+            TRUST_PROXY_HOPS: '1',
+        });
+        assert.equal(status, 0);
+        assert.doesNotMatch(output, /Server running|MongoDB Connected/);
+    });
+
 });
